@@ -134,9 +134,120 @@ const score = (() => {
     return result;
   }
 
+  // copied from orig/v3/cvssV3.environData.factory.js
+  const environData = [
+    { title: "CR:X", value: 1 },
+    { title: "CR:L", value: 0.5 },
+    { title: "CR:M", value: 1 },
+    { title: "CR:H", value: 1.5 },
+
+    { title: "IR:X", value: 1 },
+    { title: "IR:L", value: 0.5 },
+    { title: "IR:M", value: 1 },
+    { title: "IR:H", value: 1.5 },
+
+    { title: "AR:X", value: 1 },
+    { title: "AR:L", value: 0.5 },
+    { title: "AR:M", value: 1 },
+    { title: "AR:H", value: 1.5 },
+
+    { title: "MAV:X", value: -1 },
+    { title: "MAV:N", value: 0.85 },
+    { title: "MAV:A", value: 0.62 },
+    { title: "MAV:L", value: 0.55 },
+    { title: "MAV:P", value: 0.2 },
+
+    { title: "MAC:X", value: -1 },
+    { title: "MAC:L", value: 0.77 },
+    { title: "MAC:H", value: 0.44 },
+
+    { title: "MPR:X", value: -1 },
+    { title: "MPR:N", value: 0.85 },
+    { title: "MPR:L", value: 0.62 },
+    { title: "MPR:H", value: 0.27 },
+
+    { title: "MUI:X", value: -1 },
+    { title: "MUI:N", value: 0.85 },
+    { title: "MUI:R", value: 0.62 },
+
+    { title: "MS:X", value: -1 },
+    { title: "MS:U", value: 0 },
+    { title: "MS:C", value: 1 }, // value is boolean
+
+    { title: "MC:X", value: -1 },
+    { title: "MC:N", value: 0 },
+    { title: "MC:L", value: 0.22 },
+    { title: "MC:H", value: 0.56 },
+
+    { title: "MI:X", value: -1 },
+    { title: "MI:N", value: 0 },
+    { title: "MI:L", value: 0.22 },
+    { title: "MI:H", value: 0.56 },
+
+    { title: "MA:X", value: -1 },
+    { title: "MA:N", value: 0 },
+    { title: "MA:L", value: 0.22 },
+    { title: "MA:H", value: 0.56 },
+  ];
+
+  // copied from orig/v3/cvssV3.environCalc.service.js
+  function calculateEnvironScoresInternal(temporalProduct, evalues, minor) {
+    let result = { debugStr: '' };
+
+    // compute modified impact subscore
+    var mimpactSub = 1.0 - (1.0 - evalues.mci * evalues.cr) * (1.0 - evalues.mii * evalues.ir) * (1.0 - evalues.mai * evalues.ar);
+    if (mimpactSub > 0.915)
+      mimpactSub = 0.915;
+    result.debugStr += "mimpactSubScore: " + mimpactSub + "\n";
+
+    // compute modified exploit score
+    // Spec: Exploitability = 8.22 * AttackVector * AttackComplexity * PrivRequired * UserInteract
+    result.mexploitScore = 8.22 * evalues.mav * evalues.mac * evalues.mpr * evalues.mui;
+    result.debugStr += "mexploitScore: " + result.mexploitScore + "\n";
+
+    // FIXME: another bug in the official calc.  is "debugstr", should be "debugStr"
+    result.debugStr += "mscope: " + evalues.mscp + "\n";
+    var environSub;
+    if (!evalues.mscp)  // modified scope is Unchanged
+    {
+      result.mimpactScore = 6.42 * mimpactSub;
+      environSub = result.mimpactScore + result.mexploitScore;
+    }
+    else    // modified scope is Changed
+    {
+      if (minor == 0) {
+        result.mimpactScore = 7.52 * (mimpactSub - 0.029) - 3.25 * Math.pow(mimpactSub - 0.02, 15);
+      } else if (minor == 1) {
+        result.mimpactScore = 7.52 * (mimpactSub - 0.029) - 3.25 * Math.pow(((mimpactSub * 0.9731) - 0.02), 13);
+      }
+      environSub = 1.08 * (result.mimpactScore + result.mexploitScore);
+    }
+    result.debugStr += "environSubScore: " + environSub + "\n";
+
+    if (result.mimpactScore <= 0) {
+      result.environScore = 0;
+      result.mimpactScore = 0;
+    } else {
+      if (environSub > 10)
+        environSub = 10;
+      environSub = roundUp(environSub, minor);
+      result.environScore = roundUp(environSub * temporalProduct, minor);
+    }
+
+    result.debugStr += "environScore: " + result.environScore + "\n";
+
+    return result;
+}
+
+  // temporal metric IDs
+  const TEMP_IDS = ['E', 'RL', 'RC'];
+
+  // environmental metric IDs
+  const ENV_IDS = ['CR', 'IR', 'AR', 'MAV', 'MAC', 'MPR', 'MUI', 'MS', 'MC', 'MI', 'MA'];
+
   // convert metrics into coefficients
   const to_coefs = (metrics) => {
-    // values logic from getValues() in orig/v3/cvssV3.baseData.factory.js
+    // logic from getValues() in orig/v3/cvssV3.baseData.factory.js
     const scp = baseData.find(({title}) => title == `S:${metrics.S || 'U'}`).value;
     let pr = null;
     if (scp) {
@@ -147,8 +258,20 @@ const score = (() => {
       }
     }
 
-    // logic from getValues() in orig/v3/cvssV3.baseData.factory.js
+    // logic from mergeSelections() in orig/v3/cvssV3.environCalc.factory.js
+    const mscp = (metrics.MS && metrics.MS !== 'X') ? environData.find(({title}) => title == `MS:${metrics.MS}`).value : scp;
+    let mpr = (metrics.MPR && metrics.MPR !== 'X') ? environData.find(({title}) => title == `MPR:${metrics.MPR}`).value : pr;
+    if (mscp) {
+      if (metrics.MPR == 'L' || (metrics.MPR == 'X' && metrics.PR == 'L')) {
+        mpr = 0.68;
+      } else if (metrics.MPR == 'H' || (metrics.MPR == 'X' && metrics.PR == 'H')) {
+        mpr = 0.50;
+      }
+    }
+
     return {
+      // base coefs
+      // logic from getValues() in orig/v3/cvssV3.baseData.factory.js
       av: baseData.find(({title}) => title == `AV:${metrics.AV}`).value,
       ac: baseData.find(({title}) => title == `AC:${metrics.AC}`).value,
       pr: pr || baseData.find(({title}) => title == `PR:${metrics.PR}`).value,
@@ -158,13 +281,39 @@ const score = (() => {
       ii: baseData.find(({title}) => title == `I:${metrics.I}`).value,
       ai: baseData.find(({title}) => title == `A:${metrics.A}`).value,
 
-      // FIXME: do i need this?
-      hasTemporal: (metrics.E !== 'X' || metrics.RL !== 'X' || metrics.RC !== 'X'),
+      // are there any defined temporal metrics?
+      temp: TEMP_IDS.some((k) => metrics[k] !== 'X'),
 
       // temporal coefs
       ex: temporalData.find(({title}) => title == `E:${metrics.E || 'X'}`).value,
       rl: temporalData.find(({title}) => title == `RL:${metrics.RL || 'X'}`).value,
       rc: temporalData.find(({title}) => title == `RC:${metrics.RC || 'X'}`).value,
+
+      // are there any defined environmental metrics?
+      env: ENV_IDS.some((k) => metrics[k] !== 'X'),
+
+      // env coefs
+      //
+      // logic from:
+      // - orig/v3/cvssV3.environData.factory.js: getValues() and getValue()
+      // - orig/v3/cvssV3.environCalc.factory.js: mergeSelections()
+      cr: environData.find(({title}) => title == `CR:${metrics.CR || 'X'}`).value,
+      ir: environData.find(({title}) => title == `IR:${metrics.IR || 'X'}`).value,
+      ar: environData.find(({title}) => title == `AR:${metrics.AR || 'X'}`).value,
+      mav: (environData.find(({title}) => title == `MAV:${metrics.MAV || 'X'}`) ||
+            baseData.find(({title}) => title == `AV:${metrics.AV}`)).value,
+      mac: (environData.find(({title}) => title == `MAC:${metrics.MAC || 'X'}`) ||
+            baseData.find(({title}) => title == `AC:${metrics.AC}`)).value,
+      mpr: mpr,
+      mui: (environData.find(({title}) => title == `MUI:${metrics.MUI || 'X'}`) ||
+            baseData.find(({title}) => title == `UI:${metrics.UI}`)).value,
+      mscp: mscp,
+      mci: (environData.find(({title}) => title == `MC:${metrics.MC || 'X'}`) ||
+            baseData.find(({title}) => title == `C:${metrics.C}`)).value,
+      mii: (environData.find(({title}) => title == `MI:${metrics.MI || 'X'}`) ||
+            baseData.find(({title}) => title == `I:${metrics.I}`)).value,
+      mai: (environData.find(({title}) => title == `MA:${metrics.MA || 'X'}`) ||
+            baseData.find(({title}) => title == `A:${metrics.A}`)).value,
     };
   };
 
@@ -185,11 +334,13 @@ const score = (() => {
     const coefs = to_coefs(parsed.metrics); // get coefficients
     const base = calculateBaseScoresInternal(coefs, parsed.version); // get base score
     const temp = calculateTemporalScoresInternal(base.baseScore, coefs, parsed.version); // get temporal score
+    const env = calculateEnvironScoresInternal(temp.temporalProduct, coefs, parsed.version); // get env score
 
     delete base.debugStr;
     delete temp.debugStr;
+    delete env.debugStr;
 
-    return { base, temp };
+    return { base, temp, env };
   };
 })();
 
@@ -213,9 +364,22 @@ const random_vectors = (num) => {
     'E': ['X', 'H', 'F', 'P', 'U'],
     'RL': ['X', 'U', 'W', 'T', 'O'],
     'RC': ['X', 'C', 'R', 'U'],
+
+    // environmental metrics
+    'CR': ['X', 'H', 'M', 'L'],
+    'IR': ['X', 'H', 'M', 'L'],
+    'AR': ['X', 'H', 'M', 'L'],
+    'MAV': ['X', 'N', 'A', 'L', 'P'],
+    'MAC': ['X', 'L', 'H'],
+    'MPR': ['X', 'N', 'L', 'H'],
+    'MUI': ['X', 'N', 'R'],
+    'MS': ['X', 'U', 'C'],
+    'MC': ['X', 'H', 'L', 'N'],
+    'MI': ['X', 'H', 'L', 'N'],
+    'MA': ['X', 'H', 'L', 'N'],
   };
 
-  const T = ({V,AV,AC,PR,UI,S,C,I,A,E,RL,RC}) => `CVSS:3.${V}/AV:${AV}/AC:${AC}/PR:${PR}/UI:${UI}/S:${S}/C:${C}/I:${I}/A:${A}/E:${E}/RL:${RL}/RC:${RC}`;
+  const T = ({V,AV,AC,PR,UI,S,C,I,A,E,RL,RC,CR,IR,AR,MAV,MAC,MPR,MUI,MS,MC,MI,MA}) => `CVSS:3.${V}/AV:${AV}/AC:${AC}/PR:${PR}/UI:${UI}/S:${S}/C:${C}/I:${I}/A:${A}/E:${E}/RL:${RL}/RC:${RC}/CR:${CR}/IR:${IR}/AR:${AR}/MAV:${MAV}/MAC:${MAC}/MPR:${MPR}/MUI:${MUI}/MS:${MS}/MC:${MC}/MI:${MI}/MA:${MA}`;
 
   let r = [];
   for (let i = 0; i < num; i++) {
