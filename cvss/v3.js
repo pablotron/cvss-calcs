@@ -2,6 +2,26 @@
 
 // score(): score cvss vector
 const score = (() => {
+  // copied from orig/v3/cvssV3.baseCalc.service.js
+  function roundUp(score, minor) {
+    var roundedScore = 0;
+    // multiple by 10, round using ceil function, divide by 10
+
+    if (minor == 0) {
+      // cvss 3.0
+      roundedScore = Math.ceil(score * 10) / 10;
+    } else if (minor == 1) {
+      // cvss 3.1
+      var nearestInt = Math.round(score * 100000);
+      if ((nearestInt % 10000) == 0) {
+        roundedScore = nearestInt / 100000.0;
+      } else {
+        roundedScore = (Math.floor(nearestInt / 10000) + 1) / 10.0;
+      }
+    }
+    return roundedScore;
+  }
+
   // copied from orig/v3/cvssV3.baseData.factory.js
   var baseData = [
     { title: "AV:N", value: 0.85 },
@@ -112,26 +132,6 @@ const score = (() => {
     result.debugStr += "temporalScore: " + result.temporalScore + "\n";
 
     return result;
-  }
-
-  // copied from orig/v3/cvssV3.baseCalc.service.js
-  function roundUp(score, minor) {
-    var roundedScore = 0;
-    // multiple by 10, round using ceil function, divide by 10
-
-    if (minor == 0) {
-      // cvss 3.0
-      roundedScore = Math.ceil(score * 10) / 10;
-    } else if (minor == 1) {
-      // cvss 3.1
-      var nearestInt = Math.round(score * 100000);
-      if ((nearestInt % 10000) == 0) {
-        roundedScore = nearestInt / 100000.0;
-      } else {
-        roundedScore = (Math.floor(nearestInt / 10000) + 1) / 10.0;
-      }
-    }
-    return roundedScore;
   }
 
   // convert metrics into coefficients
