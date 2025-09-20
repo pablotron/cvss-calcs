@@ -151,40 +151,40 @@ const score = (() => {
     { title: "AR:M", value: 1 },
     { title: "AR:H", value: 1.5 },
 
-    { title: "MAV:X", value: -1 },
+    // { title: "MAV:X", value: -1 },
     { title: "MAV:N", value: 0.85 },
     { title: "MAV:A", value: 0.62 },
     { title: "MAV:L", value: 0.55 },
     { title: "MAV:P", value: 0.2 },
 
-    { title: "MAC:X", value: -1 },
+    // { title: "MAC:X", value: -1 },
     { title: "MAC:L", value: 0.77 },
     { title: "MAC:H", value: 0.44 },
 
-    { title: "MPR:X", value: -1 },
+    // { title: "MPR:X", value: -1 },
     { title: "MPR:N", value: 0.85 },
     { title: "MPR:L", value: 0.62 },
     { title: "MPR:H", value: 0.27 },
 
-    { title: "MUI:X", value: -1 },
+    // { title: "MUI:X", value: -1 },
     { title: "MUI:N", value: 0.85 },
     { title: "MUI:R", value: 0.62 },
 
-    { title: "MS:X", value: -1 },
+    // { title: "MS:X", value: -1 },
     { title: "MS:U", value: 0 },
     { title: "MS:C", value: 1 }, // value is boolean
 
-    { title: "MC:X", value: -1 },
+    // { title: "MC:X", value: -1 },
     { title: "MC:N", value: 0 },
     { title: "MC:L", value: 0.22 },
     { title: "MC:H", value: 0.56 },
 
-    { title: "MI:X", value: -1 },
+    // { title: "MI:X", value: -1 },
     { title: "MI:N", value: 0 },
     { title: "MI:L", value: 0.22 },
     { title: "MI:H", value: 0.56 },
 
-    { title: "MA:X", value: -1 },
+    // { title: "MA:X", value: -1 },
     { title: "MA:N", value: 0 },
     { title: "MA:L", value: 0.22 },
     { title: "MA:H", value: 0.56 },
@@ -237,7 +237,15 @@ const score = (() => {
     result.debugStr += "environScore: " + result.environScore + "\n";
 
     return result;
-}
+  }
+
+  // get coefficient for modified metric, or fall back to coefficient of
+  // base value if the modified metric is not set.
+  const modified_coef = (metrics, base_id) => {
+    const is_set = metrics['M' + base_id] && metrics['M' + base_id] != 'X';
+    const [id, data] = is_set ? ['M' + base_id, environData] : [base_id, baseData];
+    return data.find(({title}) => title == `${id}:${metrics[id]}`).value;
+  };
 
   // temporal metric IDs
   const TEMP_IDS = ['E', 'RL', 'RC'];
@@ -258,7 +266,7 @@ const score = (() => {
       }
     }
 
-    // logic from mergeSelections() in orig/v3/cvssV3.environCalc.factory.js
+    // logic from mergeSelections() in orig/v3/cvssV3.environCalc.service.js
     const mscp = (metrics.MS && metrics.MS !== 'X') ? environData.find(({title}) => title == `MS:${metrics.MS}`).value : scp;
     let mpr = (metrics.MPR && metrics.MPR !== 'X') ? environData.find(({title}) => title == `MPR:${metrics.MPR}`).value : pr;
     if (mscp) {
@@ -300,27 +308,21 @@ const score = (() => {
       cr: environData.find(({title}) => title == `CR:${metrics.CR || 'X'}`).value,
       ir: environData.find(({title}) => title == `IR:${metrics.IR || 'X'}`).value,
       ar: environData.find(({title}) => title == `AR:${metrics.AR || 'X'}`).value,
-      mav: (environData.find(({title}) => title == `MAV:${metrics.MAV || 'X'}`) ||
-            baseData.find(({title}) => title == `AV:${metrics.AV}`)).value,
-      mac: (environData.find(({title}) => title == `MAC:${metrics.MAC || 'X'}`) ||
-            baseData.find(({title}) => title == `AC:${metrics.AC}`)).value,
+      mav: modified_coef(metrics, 'AV'),
+      mac: modified_coef(metrics, 'AC'),
       mpr: mpr,
-      mui: (environData.find(({title}) => title == `MUI:${metrics.MUI || 'X'}`) ||
-            baseData.find(({title}) => title == `UI:${metrics.UI}`)).value,
+      mui: modified_coef(metrics, 'UI'),
       mscp: mscp,
-      mci: (environData.find(({title}) => title == `MC:${metrics.MC || 'X'}`) ||
-            baseData.find(({title}) => title == `C:${metrics.C}`)).value,
-      mii: (environData.find(({title}) => title == `MI:${metrics.MI || 'X'}`) ||
-            baseData.find(({title}) => title == `I:${metrics.I}`)).value,
-      mai: (environData.find(({title}) => title == `MA:${metrics.MA || 'X'}`) ||
-            baseData.find(({title}) => title == `A:${metrics.A}`)).value,
+      mci: modified_coef(metrics, 'C'),
+      mii: modified_coef(metrics, 'I'),
+      mai: modified_coef(metrics, 'A'),
     };
   };
 
   // parse cvss v3 vector string into minor version and metrics
   const parse = (v) => ({
     // minor version (0 for v3.0, 1 for v3.1)
-    version: +v[7],
+    minor: +v[7],
 
     // parsed metrics
     metrics: v.slice(9).split('/').map(s => s.split(':')).reduce((r, [k, v]) => {
@@ -332,10 +334,11 @@ const score = (() => {
   return (v) => {
     const parsed = parse(v); // parse into version and metrics
     const coefs = to_coefs(parsed.metrics); // get coefficients
-    const base = calculateBaseScoresInternal(coefs, parsed.version); // get base score
-    const temp = calculateTemporalScoresInternal(base.baseScore, coefs, parsed.version); // get temporal score
-    const env = calculateEnvironScoresInternal(temp.temporalProduct, coefs, parsed.version); // get env score
+    const base = calculateBaseScoresInternal(coefs, parsed.minor); // get base score
+    const temp = calculateTemporalScoresInternal(base.baseScore, coefs, parsed.minor); // get temporal score
+    const env = calculateEnvironScoresInternal(temp.temporalProduct, coefs, parsed.minor); // get env score
 
+    // remove debug strings
     delete base.debugStr;
     delete temp.debugStr;
     delete env.debugStr;
