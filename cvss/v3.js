@@ -32,9 +32,9 @@ const score = (() => {
 
     { title: "A:N", value: 0 },
     { title: "A:L", value: 0.22 },
-    { title: "A:H", value: 0.56 }
+    { title: "A:H", value: 0.56 },
   ];
-  
+
   // copied from orig/v3/cvssV3.baseCalc.service.js
   function calculateBaseScoresInternal(baseValues, minor) {
     let result = { debugStr: '' };
@@ -55,30 +55,61 @@ const score = (() => {
     result.debugStr += "scope: " + baseValues.scp + "\n";
     if (!baseValues.scp)  // scope is Unchanged
     {
-        result.impactScore = 6.42 * impactSub;
-        result.baseScore = result.impactScore + result.exploitScore;
+      result.impactScore = 6.42 * impactSub;
+      result.baseScore = result.impactScore + result.exploitScore;
     }
     else    // scope is Changed
     {
-        result.impactScore = 7.52 * (impactSub - 0.029) - 3.25 * Math.pow(impactSub - 0.02, 15);
-        result.baseScore = 1.08 * (result.impactScore + result.exploitScore);
+      result.impactScore = 7.52 * (impactSub - 0.029) - 3.25 * Math.pow(impactSub - 0.02, 15);
+      result.baseScore = 1.08 * (result.impactScore + result.exploitScore);
     }
     result.debugStr += "impactScore: " + result.impactScore + "\n";
 
     if (result.impactScore <= 0) {
-        result.baseScore = 0;
-        result.impactScore = 0;
-    }
-    else {
-        // console.log("Result Base score before round up:" + result.baseScore);
-        result.baseScore = roundUp(result.baseScore, minor);
-        // console.log("Result Base score after round up:" + result.baseScore);
-        if (result.baseScore > 10)
-            result.baseScore = 10;
+      result.baseScore = 0;
+      result.impactScore = 0;
+    } else {
+      // console.log("Result Base score before round up:" + result.baseScore);
+      result.baseScore = roundUp(result.baseScore, minor);
+      // console.log("Result Base score after round up:" + result.baseScore);
+      if (result.baseScore > 10)
+        result.baseScore = 10;
     }
 
     result.debugStr += "baseScore: " + result.baseScore + "\n";
-    delete result.debugStr;
+    return result;
+  }
+
+  // copied from orig/v3/cvssV3.temporalData.factory.js
+  var temporalData = [
+    { title: "E:X", value: 1.0 },
+    { title: "E:U", value: 0.91 },
+    { title: "E:P", value: 0.94 },
+    { title: "E:F", value: 0.97 },
+    { title: "E:H", value: 1.0 },
+
+    { title: "RL:X", value: 1.0 },
+    { title: "RL:O", value: 0.95 },
+    { title: "RL:T", value: 0.96 },
+    { title: "RL:W", value: 0.97 },
+    { title: "RL:U", value: 1.0 },
+
+    { title: "RC:X", value: 1.0 },
+    { title: "RC:U", value: 0.92 },
+    { title: "RC:R", value: 0.96 },
+    { title: "RC:C", value: 1.0 },
+  ];
+
+  /**
+   * calculateScoresInternal() handles the calculations after data selections are made.  see
+   * the CVSS v3 spec for details.
+   */
+  function calculateTemporalScoresInternal(baseScore, temporalValues, minor) {
+    let result = { debugStr: '' };
+
+    result.temporalProduct = temporalValues.ex * temporalValues.rl * temporalValues.rc;
+    result.temporalScore = roundUp(baseScore * result.temporalProduct, minor);
+    result.debugStr += "temporalScore: " + result.temporalScore + "\n";
 
     return result;
   }
@@ -126,6 +157,14 @@ const score = (() => {
       ci: baseData.find(({title}) => title == `C:${metrics.C}`).value,
       ii: baseData.find(({title}) => title == `I:${metrics.I}`).value,
       ai: baseData.find(({title}) => title == `A:${metrics.A}`).value,
+
+      // FIXME: do i need this?
+      hasTemporal: (metrics.E !== 'X' || metrics.RL !== 'X' || metrics.RC !== 'X'),
+
+      // temporal coefs
+      ex: temporalData.find(({title}) => title == `E:${metrics.E || 'X'}`).value,
+      rl: temporalData.find(({title}) => title == `RL:${metrics.RL || 'X'}`).value,
+      rc: temporalData.find(({title}) => title == `RC:${metrics.RC || 'X'}`).value,
     };
   };
 
@@ -143,7 +182,14 @@ const score = (() => {
 
   return (v) => {
     const parsed = parse(v); // parse into version and metrics
-    return calculateBaseScoresInternal(to_coefs(parsed.metrics), parsed.version);
+    const coefs = to_coefs(parsed.metrics); // get coefficients
+    const base = calculateBaseScoresInternal(coefs, parsed.version); // get base score
+    const temp = calculateTemporalScoresInternal(base.baseScore, coefs, parsed.version); // get temporal score
+
+    delete base.debugStr;
+    delete temp.debugStr;
+
+    return { base, temp };
   };
 })();
 
@@ -151,7 +197,9 @@ const score = (() => {
 const random_vectors = (num) => {
   // TODO: switch to v3 metrics
   const METRICS = {
-    // base (8 metrics)
+    'V': ['0', '1'], // version
+
+    // base
     'AV': ['N', 'A', 'L', 'P'],
     'AC': ['L', 'H'],
     'PR': ['N', 'L', 'H'],
@@ -160,9 +208,14 @@ const random_vectors = (num) => {
     'C': ['H', 'L', 'N'],
     'I': ['H', 'L', 'N'],
     'A': ['H', 'L', 'N'],
+
+    // temporal metrics
+    'E': ['X', 'H', 'F', 'P', 'U'],
+    'RL': ['X', 'U', 'W', 'T', 'O'],
+    'RC': ['X', 'C', 'R', 'U'],
   };
 
-  const T = ({AV,AC,PR,UI,S,C,I,A}) => `CVSS:3.0/AV:${AV}/AC:${AC}/PR:${PR}/UI:${UI}/S:${S}/C:${C}/I:${I}/A:${A}`;
+  const T = ({V,AV,AC,PR,UI,S,C,I,A,E,RL,RC}) => `CVSS:3.${V}/AV:${AV}/AC:${AC}/PR:${PR}/UI:${UI}/S:${S}/C:${C}/I:${I}/A:${A}/E:${E}/RL:${RL}/RC:${RC}`;
 
   let r = [];
   for (let i = 0; i < num; i++) {
