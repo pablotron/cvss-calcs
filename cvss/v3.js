@@ -242,7 +242,7 @@ const score = (() => {
   // get coefficient for modified metric, or fall back to coefficient of
   // base value if the modified metric is not set.
   const modified_coef = (metrics, base_id) => {
-    const is_set = metrics['M' + base_id] && metrics['M' + base_id] != 'X';
+    const is_set = metrics['M' + base_id] && metrics['M' + base_id] !== 'X';
     const [id, data] = is_set ? ['M' + base_id, environData] : [base_id, baseData];
     return data.find(({title}) => title == `${id}:${metrics[id]}`).value;
   };
@@ -267,12 +267,13 @@ const score = (() => {
     }
 
     // logic from mergeSelections() in orig/v3/cvssV3.environCalc.service.js
+    const have_mpr = (metrics.MPR && metrics.MPR !== 'X');
     const mscp = (metrics.MS && metrics.MS !== 'X') ? environData.find(({title}) => title == `MS:${metrics.MS}`).value : scp;
-    let mpr = (metrics.MPR && metrics.MPR !== 'X') ? environData.find(({title}) => title == `MPR:${metrics.MPR}`).value : pr;
+    let mpr = have_mpr ? environData.find(({title}) => title == `MPR:${metrics.MPR}`).value : pr;
     if (mscp) {
-      if (metrics.MPR == 'L' || (metrics.MPR == 'X' && metrics.PR == 'L')) {
+      if (metrics.MPR == 'L' || (!have_mpr && metrics.PR == 'L')) {
         mpr = 0.68;
-      } else if (metrics.MPR == 'H' || (metrics.MPR == 'X' && metrics.PR == 'H')) {
+      } else if (metrics.MPR == 'H' || (!have_mpr && metrics.PR == 'H')) {
         mpr = 0.50;
       }
     }
@@ -290,7 +291,7 @@ const score = (() => {
       ai: baseData.find(({title}) => title == `A:${metrics.A}`).value,
 
       // are there any defined temporal metrics?
-      temp: TEMP_IDS.some((k) => metrics[k] !== 'X'),
+      temp: TEMP_IDS.some((k) => metrics[k] && metrics[k] !== 'X'),
 
       // temporal coefs
       ex: temporalData.find(({title}) => title == `E:${metrics.E || 'X'}`).value,
@@ -298,7 +299,7 @@ const score = (() => {
       rc: temporalData.find(({title}) => title == `RC:${metrics.RC || 'X'}`).value,
 
       // are there any defined environmental metrics?
-      env: ENV_IDS.some((k) => metrics[k] !== 'X'),
+      env: ENV_IDS.some((k) => metrics[k] && metrics[k] !== 'X'),
 
       // env coefs
       //
@@ -343,7 +344,12 @@ const score = (() => {
     delete temp.debugStr;
     delete env.debugStr;
 
-    return { base, temp, env };
+    return {
+      score: coefs.env ? env.environScore : (coefs.temp ? temp.temporalScore : base.baseScore),
+      base: base.baseScore,
+      temp: coefs.temp ? temp.temporalScore : null,
+      env: coefs.env ? env.environScore : null,
+    };
   };
 })();
 
