@@ -353,11 +353,10 @@ const score = (() => {
   };
 })();
 
-// generate num random CVSSv4.0 vectors
-const random_vectors = (num) => {
-  // TODO: switch to v3 metrics
+// generate num random CVSSv3 vectors
+const random_vectors = (() => {
   const METRICS = {
-    'V': ['0', '1'], // version
+    'V': ['0', '1'], // minor version
 
     // base
     'AV': ['N', 'A', 'L', 'P'],
@@ -388,18 +387,15 @@ const random_vectors = (num) => {
     'MA': ['X', 'H', 'L', 'N'],
   };
 
+  // cvss v3 vector string template
   const T = ({V,AV,AC,PR,UI,S,C,I,A,E,RL,RC,CR,IR,AR,MAV,MAC,MPR,MUI,MS,MC,MI,MA}) => `CVSS:3.${V}/AV:${AV}/AC:${AC}/PR:${PR}/UI:${UI}/S:${S}/C:${C}/I:${I}/A:${A}/E:${E}/RL:${RL}/RC:${RC}/CR:${CR}/IR:${IR}/AR:${AR}/MAV:${MAV}/MAC:${MAC}/MPR:${MPR}/MUI:${MUI}/MS:${MS}/MC:${MC}/MI:${MI}/MA:${MA}`;
 
-  let r = [];
-  for (let i = 0; i < num; i++) {
-    const vals = Object.entries(METRICS).reduce((r, [k, vs]) => {
+  return (num) => Array(num).fill(null).map(() => (
+    T(Object.entries(METRICS).reduce((r, [k, vs]) => {
       r[k] = vs[Math.floor(vs.length * Math.random())];
       return r;
-    }, {});
-    r.push(T(vals));
-  }
-
-  return r;
-};
+    }, {}))
+  ));
+})();
 
 module.exports = { score, random_vectors };
