@@ -257,7 +257,7 @@ const score = (() => {
   const to_coefs = (metrics) => {
     // logic from getValues() in orig/v3/cvssV3.baseData.factory.js
     const scp = baseData.find(({title}) => title == `S:${metrics.S || 'U'}`).value;
-    let pr = null;
+    let pr = baseData.find(({title}) => title == `PR:${metrics.PR}`).value;
     if (scp) {
       if (metrics.PR === 'L') {
         pr = 0.68;
