@@ -85,6 +85,13 @@ const score = (() => {
     }
     result.debugStr += "impactScore: " + result.impactScore + "\n";
 
+    // console.log({
+    //   iss: impactSub,
+    //   impact: result.impactScore,
+    //   exploit: result.exploitScore,
+    //   base_raw: result.baseScore,
+    // });
+
     if (result.impactScore <= 0) {
       result.baseScore = 0;
       result.impactScore = 0;
@@ -223,6 +230,11 @@ const score = (() => {
       environSub = 1.08 * (result.mimpactScore + result.mexploitScore);
     }
     result.debugStr += "environSubScore: " + environSub + "\n";
+
+    // console.log({
+    //   modified_impact: result.mimpactScore,
+    //   modified_exploit: result.mexploitScore,
+    // });
 
     if (result.mimpactScore <= 0) {
       result.environScore = 0;
