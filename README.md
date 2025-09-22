@@ -10,7 +10,7 @@ Used to generate random test vectors for polycvss.
 Run CVSS v3 tests:
 
 ```sh
-podman run --rm -it -v .:/src/ -w /src node run-tests.js v3
+podman run --rm -it -v .:/src/ -w /src node test.js v3
 ```
 
 Generate 100 random CVSS v3 test vectors, score them, and write them as
@@ -30,7 +30,7 @@ $ ruby v3-gen-tests.rb < v3-tests.json
 Run CVSS v4 tests:
 
 ```sh
-$ podman run --rm -it -v .:/src/ -w /src node run-tests.js v4
+$ podman run --rm -it -v .:/src/ -w /src node test.js v4
 ```
 
 Generate 100 random CVSS v4 test vectors, score them, and write them as
