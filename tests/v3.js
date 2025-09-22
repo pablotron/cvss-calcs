@@ -1,6 +1,6 @@
-// app.js: run tests
 const cvss = require('../cvss/v3.js');
 
+// test cases
 const TESTS = [{
   name: "no temp, 6.8", // name
   vec: "CVSS:3.1/AV:P/AC:H/PR:H/UI:R/S:C/C:H/I:H/A:H", // vec
@@ -31,9 +31,16 @@ const TESTS = [{
 }];
 
 exports.run = () => {
-  // print failing tests
-  console.log(TESTS.map((t) => ({ t, got: cvss.score(t.vec) })).filter(
-    ({got, t}) => Object.keys(got).some((k) => got[k] != t.exp[k]),
-  ));
+  // debug (disabled)
   // console.log(TESTS.map((t) => ({v: t.vec, s: cvss.score(t.vec)})));
+
+  // run tests, collect failures
+  const fails = TESTS.map((t) => ({ t, got: cvss.score(t.vec) })).filter(
+    ({got, t}) => Object.keys(got).some((k) => got[k] != t.exp[k]),
+  );
+
+  if (fails.length > 0) {
+    // print failures
+    console.log(fails);
+  }
 };
