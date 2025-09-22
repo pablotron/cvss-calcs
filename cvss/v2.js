@@ -138,16 +138,16 @@ const score = (() => {
 
     // ===== Compute Environmental score =====
     if (coefs.env) {
-      result.environScore = environComputations(coefs, fImpact);
+      result.environScore = environComputations(coefs, result.exploitScore, fImpact);
       // Overall Score will be Environmental i.e. overrides base and temporal score
       result.overallScore = result.environScore;
     }
 
     return {
-      score: result.overallScore,
-      base: result.baseScore,
-      temp: coefs.temp ? result.temporalScore : null,
-      env: coefs.env ? result.environScore : null,
+      score: +result.overallScore,
+      base: +result.baseScore,
+      temp: coefs.temp ? +result.temporalScore : null,
+      env: coefs.env ? +result.environScore : null,
     };
   }
 
@@ -155,7 +155,7 @@ const score = (() => {
    * Seperate function for the complexities of computing the environmental score
    * @param fImpact
    */
-  function environComputations(coefs, fImpact) {
+  function environComputations(coefs, exploitScore, fImpact) {
     let result = {};
     let debugScores = '';
 
@@ -172,7 +172,7 @@ const score = (() => {
     // adjust the base and temporal computations
     // AdjustedBase = (0.6 * modImpact + 0.4 * $scope.exploitScore - 1.5) * fImpact;
     // baseScore recomputed with modified Impact score
-    var adjustBase = (0.6 * modImpact + 0.4 * result.exploitScore - 1.5) * fImpact;
+    var adjustBase = (0.6 * modImpact + 0.4 * exploitScore - 1.5) * fImpact;
     debugScores += "AdjustedBase = " + adjustBase + "\n";
     // Adjust Temporal (using same formula as previous Temporal) recomputed with adjusted Base
     var adjustTemporal = adjustBase;    // here assume no Temporal selections as default
@@ -270,6 +270,9 @@ const random_vectors = (() => {
 const TESTS = [{
   vec: "AV:A/AC:M/Au:N/C:C/I:N/A:C",
   exp: { score: 7.3, base: 7.3, temp: null, env: null },
+}, {
+  vec: "AV:N/AC:M/Au:S/C:C/I:N/A:P/E:H/RL:ND/RC:C/CDP:L/TD:H/CR:H/IR:M/AR:ND",
+  exp: { score: 8.6, base: 7.0, temp: 7.0, env: 8.6 },
 }];
 
 module.exports = { score, random_vectors, TESTS };
