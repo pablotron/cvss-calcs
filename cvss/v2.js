@@ -174,11 +174,19 @@ const score = (() => {
     // baseScore recomputed with modified Impact score
     var adjustBase = (0.6 * modImpact + 0.4 * exploitScore - 1.5) * fImpact;
     debugScores += "AdjustedBase = " + adjustBase + "\n";
+
+    // console.log({
+    //   modImpact: modImpact,
+    //   exploitScore: exploitScore,
+    //   fImpact: fImpact,
+    // });
+
     // Adjust Temporal (using same formula as previous Temporal) recomputed with adjusted Base
     var adjustTemporal = adjustBase;    // here assume no Temporal selections as default
     if (coefs.temp)
         adjustTemporal = adjustBase * (coefs.ex * coefs.rl * coefs.rc);
     debugScores += "AdjustedTemp = " + adjustTemporal + "\n";
+    // console.log({ adjustBase: adjustBase, ex: coefs.ex, rl: coefs.rl, rc: coefs.rc });
 
     // compute environmental
     // Spec: EnvironmentalScore = round_to_1_decimal((AdjustedTemporal+
@@ -186,6 +194,12 @@ const score = (() => {
     var environ = (adjustTemporal + (10 - adjustTemporal) * coefs.cdp) * coefs.td;
     result.environScore = toFixed1(environ, 1);
     debugScores += "EnvironScore = " + result.environScore + "\n";
+
+    // console.log({
+    //   adjustTemporal: adjustTemporal,
+    //   cdp: coefs.cdp,
+    //   tdp: coefs.td
+    // });
 
     return result.environScore;
   }
