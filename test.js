@@ -14,7 +14,7 @@ const cvss = require(`./cvss/${args[0]}.js`);
 
 // run tests, collect failures
 const fails = cvss.TESTS.map((t) => ({ t, got: cvss.score(t.vec) })).filter(
-  ({got, t}) => Object.keys(got).some((k) => got[k] != t.exp[k]),
+  ({got, t}) => Object.keys(t.exp).some((k) => got[k] != t.exp[k]),
 );
 
 if (fails.length > 0) {
