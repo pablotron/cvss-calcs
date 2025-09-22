@@ -212,6 +212,15 @@ const score = (() => {
     result.mexploitScore = 8.22 * evalues.mav * evalues.mac * evalues.mpr * evalues.mui;
     result.debugStr += "mexploitScore: " + result.mexploitScore + "\n";
 
+    // console.log({
+    //   pr: evalues.pr,
+    //   mav: evalues.mav,
+    //   mac: evalues.mac,
+    //   mpr: evalues.mpr,
+    //   mui: evalues.mui,
+    //   mexploitScore: result.mexploitScore,
+    // });
+
     // FIXME: another bug in the official calc.  is "debugstr", should be "debugStr"
     result.debugStr += "mscope: " + evalues.mscp + "\n";
     var environSub;
