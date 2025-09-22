@@ -278,15 +278,23 @@ const score = (() => {
       }
     }
 
-    // logic from mergeSelections() in orig/v3/cvssV3.environCalc.service.js
-    const have_mpr = (metrics.MPR && metrics.MPR !== 'X');
     const mscp = (metrics.MS && metrics.MS !== 'X') ? environData.find(({title}) => title == `MS:${metrics.MS}`).value : scp;
-    let mpr = have_mpr ? environData.find(({title}) => title == `MPR:${metrics.MPR}`).value : pr;
-    if (mscp) {
-      if (metrics.MPR == 'L' || (!have_mpr && metrics.PR == 'L')) {
+    let mpr = null;
+    {
+      // original logic from mergeSelections() in orig/v3/cvssV3.environCalc.service.js
+      const m_pr = (metrics.MPR && metrics.MPR !== 'X') ? metrics.MPR : metrics.PR;
+      const m_s = (metrics.MS && metrics.MS !== 'X') ? metrics.MS : metrics.S;
+
+      if (m_pr === 'N') {
+        mpr = 0.85;
+      } else if (m_pr === 'L' && m_s === 'U') {
+        mpr = 0.62;
+      } else if (m_pr === 'L' && m_s === 'C') {
         mpr = 0.68;
-      } else if (metrics.MPR == 'H' || (!have_mpr && metrics.PR == 'H')) {
-        mpr = 0.50;
+      } else if (m_pr === 'H' && m_s === 'U') {
+        mpr = 0.27;
+      } else if (m_pr === 'H' && m_s === 'C') {
+        mpr = 0.5;
       }
     }
 
