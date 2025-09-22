@@ -3,8 +3,7 @@
 CVSS v2, v3, and v4 JavaScript calculators from the NVD and FiRST pages
 and reformatted to run via Node.
 
-Used to generate random test vectors for other calculator
-implementations.
+Used to generate random test vectors for polycvss.
 
 ## Usage
 
