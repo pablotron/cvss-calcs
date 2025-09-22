@@ -39,8 +39,8 @@ const score = (() => {
     { title: "UI:N", value: 0.85 },
     { title: "UI:R", value: 0.62 },
 
-     { title: "S:U", value: 0 },
-     { title: "S:C", value: 1 }, // value is boolean
+   { title: "S:U", value: 0 },
+   { title: "S:C", value: 1 }, // value is boolean
 
     { title: "C:N", value: 0 },
     { title: "C:L", value: 0.22 },
